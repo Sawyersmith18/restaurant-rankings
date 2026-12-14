@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Restaurant Rankings</title>
-<meta name="claude:search" content="A personal restaurant ranking portal. Log each place you eat with a date and location, rank new spots with quick better-or-worse comparisons against a tiered master list, and browse yearly new and repeat lists, a pizza list, a zoomable map of every city and metro area, trips, a year-end recap and cleanup tasks. Works like a food diary and ranked list in one, built for phones first.">
+<meta name="claude:search" content="A personal restaurant ranking portal. Log each place you eat with a date and location, rank new spots with quick better-or-worse comparisons against a tiered master list, and browse yearly new and repeat lists, a pizza list, a zoomable map of every city and metro area, trips, a year-end recap, cleanup tasks and a change history with restore. Works like a food diary and ranked list in one, built for phones first.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -82,6 +82,21 @@ input,select,textarea{font-size:16px;border:1px solid var(--line);border-radius:
 .mcard .it:hover{background:var(--bg)}
 .mapbox.carded .mleg{display:none}
 @media (prefers-reduced-motion:no-preference){.mcard{animation:mcin .28s cubic-bezier(.2,.8,.2,1)}@keyframes mcin{from{opacity:0;transform:translateX(-14px)}}}
+/* history */
+.hbar{display:flex;gap:8px;align-items:center;margin-bottom:8px}.hbar input{flex:1}
+.hbar .chip{min-height:44px;border-radius:12px}
+.lday{font:800 23px/1 var(--disp);margin:24px 0 6px}
+.lgl{list-style:none;margin:0 0 0 6px;padding:0;border-left:2px solid var(--line)}
+.lg{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;padding:10px 0 12px 14px;position:relative}
+.lg::before{content:'';position:absolute;left:-7px;top:15px;width:12px;height:12px;border-radius:50%;background:var(--red);box-shadow:0 0 0 3px var(--bg)}
+.lg.del::before{background:var(--mut)}
+.lt{font-size:13px;color:var(--mut);padding-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lh{font-size:15px;line-height:1.35}
+.lk{all:unset;cursor:pointer;font-weight:600;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}.lk:hover{text-decoration-color:currentColor}.lk:focus-visible{outline:2px solid var(--mus);outline-offset:2px;border-radius:4px}
+.lc{list-style:none;margin:4px 0 0;padding:0;font-size:14px;line-height:1.55}
+.lc .ll{color:var(--mut);margin-right:4px}.lc s{color:var(--mut);text-decoration-thickness:1px}.lc .ar{color:var(--mut)}.lc b{font-weight:600}
+.lr{margin-top:8px;min-height:34px;font-size:13px}
+.ed .lday{font-size:19px;margin-top:12px}
 </style>
 </head>
 <body>
@@ -265,7 +280,7 @@ body.dragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 </section>
 
 <section id="v-cleanup" hidden aria-labelledby="h-cleanup">
-  <div class="top"><h2 id="h-cleanup">Cleanup</h2></div>
+  <div class="top"><h2 id="h-cleanup">Cleanup</h2><div class="seg" id="cSeg" role="group" aria-label="View"></div></div>
   <div id="cOut"></div>
 </section>
 </main>
@@ -318,7 +333,7 @@ textarea.out{min-height:260px;font-family:ui-monospace,Menlo,monospace;font-size
 {
 const LISTS=[['main','Main'],['sweets','Donuts/Cookies/Cakes'],['ice','Ice Cream'],['bfast','Breakfast Sandwich']];
 const LN=Object.fromEntries(LISTS);LN.pizza='Pizza';
-const S={places:new Map(),trips:new Map(),cleanup:new Map(),geo:new Map()};
+const S={places:new Map(),trips:new Map(),cleanup:new Map(),geo:new Map(),log:new Map()};
 const loaded={places:false,trips:false,cleanup:false};
 let db=null,dl=null,canWrite=true;
 const THIS=new Date().getFullYear();
@@ -388,11 +403,11 @@ const skel=n=>Array.from({length:n},(_,i)=>`<div class="skel" style="width:${60+
 const chain=new Map();
 function fail(e){const c=e&&e.code;toast(c==='quota_exceeded'?'Your list is full: '+(e.message||''):c==='invalid_argument'?"You can't change this list from here.":"Couldn't save. Check your connection and try again.");if(c==='invalid_argument')canWrite=false}
 function q(path,fn){const prev=chain.get(path)||Promise.resolve();const next=prev.then(fn).catch(fail);chain.set(path,next);return next}
-function putPlace(id,p){p=clone(p);S.places.set(id,p);paint();if(!db)return Promise.resolve();return q('places/'+id,()=>db.doc('places/'+id).set(p))}
-function delPlace(id){S.places.delete(id);paint();if(!db)return Promise.resolve();return q('places/'+id,()=>db.doc('places/'+id).delete())}
-function putTrip(id,t){t=clone(t);S.trips.set(id,t);paint();if(!db)return;return q('trips/'+id,()=>db.doc('trips/'+id).set(t))}
-function delTrip(id){S.trips.delete(id);paint();if(!db)return;return q('trips/'+id,()=>db.doc('trips/'+id).delete())}
-function putClean(id,c){c=clone(c);S.cleanup.set(id,c);paint();if(!db)return;return q('cleanup/'+id,()=>db.doc('cleanup/'+id).set(c))}
+function putPlace(id,p){logChange('places',id);p=clone(p);S.places.set(id,p);paint();if(!db)return Promise.resolve();return q('places/'+id,()=>db.doc('places/'+id).set(p))}
+function delPlace(id){logChange('places',id);S.places.delete(id);paint();if(!db)return Promise.resolve();return q('places/'+id,()=>db.doc('places/'+id).delete())}
+function putTrip(id,t){logChange('trips',id);t=clone(t);S.trips.set(id,t);paint();if(!db)return;return q('trips/'+id,()=>db.doc('trips/'+id).set(t))}
+function delTrip(id){logChange('trips',id);S.trips.delete(id);paint();if(!db)return;return q('trips/'+id,()=>db.doc('trips/'+id).delete())}
+function putClean(id,c){logChange('cleanup',id);c=clone(c);S.cleanup.set(id,c);paint();if(!db)return;return q('cleanup/'+id,()=>db.doc('cleanup/'+id).set(c))}
 const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function guard(){if(!canWrite){toast("You can't change this list from here.");return false}return true}
 
@@ -489,8 +504,8 @@ ${notL.length?`<div class="xs mut" style="margin-top:12px">Also rank it on</div>
 <div class="tg" style="margin-top:10px"><button type="button" id="sPizza" aria-pressed="${!!p.pizza}"><i class="ti ti-pizza" aria-hidden="true"></i> Pizza place</button></div>
 <div class="row" style="margin-top:12px"><button class="pri" id="sSave">Save changes</button></div>
 <div style="margin-top:22px">${inL.map(([k,n])=>`<button class="ghost" data-rm="${k}" style="color:var(--mut)">Remove from ${esc(n)}</button>`).join('')}<button class="ghost" id="sDel" style="color:var(--red)"><i class="ti ti-trash" aria-hidden="true"></i> Delete place</button></div>
-</details>`;
-const sb=$('#shBody');const re=()=>drawSheet(id);
+</details>${placeHistory(id)}`;
+const sb=$('#shBody');const re=()=>drawSheet(id);wireHist(sb);sb.querySelectorAll('[data-hrest]').forEach(b=>b.onclick=()=>{restoreLog(b.dataset.hrest);re()});
 $('#shX').onclick=()=>closeOv('#sheet');
 $('#sPizza').onclick=()=>{$('#sPizza').setAttribute('aria-pressed',String($('#sPizza').getAttribute('aria-pressed')!=='true'))};
 wireLoc('s');$('#sSave').onclick=()=>{const und=snap([id]);const q2=clone(P(id));q2.name=$('#sName').value.trim()||q2.name;Object.assign(q2,readLoc('s'));q2.notes=$('#sNotes').value.trim();q2.pizza=$('#sPizza').getAttribute('aria-pressed')==='true';putPlace(id,q2);toast('Saved',und);re()};
@@ -575,7 +590,7 @@ ${d.tr.size?`<h3 class="h3">Trips</h3><div class="card">${[...d.tr.entries()].fi
 
 /* ---------- CLEANUP ---------- */
 function missing(){const a=[];S.places.forEach((p,id)=>{if(!p.city&&(yKind(p,THIS)||yKind(p,THIS-1)||yKind(p,THIS+1)))a.push({id,p})});return a.sort((a,b)=>a.p.name.localeCompare(b.p.name))}
-function drawCleanup(){if(!ready()){$('#cOut').innerHTML=skel(6);return}const cs=[...S.cleanup.entries()].filter(([,c])=>!c.done).sort((a,b)=>(a[1].order||0)-(b[1].order||0));const tot=S.cleanup.size,done=tot-cs.length;const ms=missing();const top=locs().slice(0,6);
+function drawCleanup(){const open=[...S.cleanup.values()].filter(c=>!c.done).length;$('#cSeg').innerHTML=`<button aria-pressed="${U.cView!=='hist'}" data-cv="todo">To Do${open?` · ${open}`:''}</button><button aria-pressed="${U.cView==='hist'}" data-cv="hist">History</button>`;$('#cSeg').onclick=e=>{const b=e.target.closest('[data-cv]');if(b){U.cView=b.dataset.cv;paint()}};if(U.cView==='hist'){drawHistory();return}if(!ready()){$('#cOut').innerHTML=skel(6);return}const cs=[...S.cleanup.entries()].filter(([,c])=>!c.done).sort((a,b)=>(a[1].order||0)-(b[1].order||0));const tot=S.cleanup.size,done=tot-cs.length;const ms=missing();const top=locs().slice(0,6);
 $('#cOut').innerHTML=(tot?`<div class="row" style="justify-content:space-between"><b>Questions to Answer</b><span class="sm mut">${done} of ${tot} answered</span></div><div class="pbar"><i style="width:${tot?done/tot*100:0}%"></i></div>`:'')+(cs.length?cs.map(([id,c])=>`<div class="card cl" style="margin-bottom:10px"><b>${esc(c.title)}</b><p class="sm mut" style="margin:4px 0 0">${esc(c.detail||'')}</p><div class="acts">${(c.actions||[]).map(([a,n])=>`<button data-c="${esc(id)}" data-a="${esc(a)}">${esc(n)}</button>`).join('')}</div>${c.kind==='city'?`<div class="row" style="flex-wrap:nowrap;margin-top:8px"><input id="cc_${esc(id)}" placeholder="Other: City, State or Country" list="cityList3" style="flex:1" aria-label="Other location"><button data-cs="${esc(id)}">Save</button></div>`:''}</div>`).join(''):`<div class="empty"><b>All Questions Answered</b>Nice. Your list is clean.</div>`)+
 `<h3 class="h3">Missing a Location <span class="mut sm">(${ms.length})</span></h3>${ms.length?`<p class="sm mut" style="margin:-4px 0 10px">Recent places without a city. Tap a city or type one.</p>`+ms.map(x=>`<div class="card" style="margin-bottom:8px"><b>${esc(x.p.name)}</b><div class="chips" style="margin:8px -16px 4px">${top.map(c=>`<button class="chip" data-mc="${esc(x.id)}" data-city="${esc(c)}">${esc(L(splitLoc(c)))}</button>`).join('')}</div><div class="row" style="flex-wrap:nowrap"><input id="mc_${esc(x.id)}" placeholder="City, State or City, Country" style="flex:1" list="cityList3" aria-label="Location for ${esc(x.p.name)}"><button data-ms="${esc(x.id)}">Save</button></div></div>`).join(''):'<div class="empty">Every recent place has a location.</div>'}<datalist id="cityList3">${cities().slice(0,80).map(c=>`<option value="${esc(c)}">`).join('')}</datalist>`;
 $('#cOut').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>resolve(b.dataset.c,b.dataset.a));
@@ -598,6 +613,41 @@ $('#mExport').onclick=()=>{if(U.mList==='pizza')openExport('Pizza',numbered(item
 $('#rExport').onclick=()=>{const y=U.rY;if(!y)return;const d=recapData(y);const t=[`${y} in review`,`${d.nw.length} new places · ${d.ps.length-d.nw.length} repeats · ${d.vs.length} visits · ${d.cm.length} locations`,'','Top 10 new',...d.top.map((x,i)=>`${i+1}. ${x.p.name}`),'',...d.best.map(([n,x])=>`Best new ${n}: ${x.p.name}`),d.bestR?`Best repeat: ${d.bestR.p.name}`:'','','Where you ate',...d.cm.map(([c,n])=>`${c}: ${n}`)].join('\n');lastCsv=[['Rank','Name'],...d.top.map((x,i)=>[i+1,x.p.name])];openExport(`${y} Recap`,t,`recap-${y}`)};
 function masterText(){lastCsv=[['List','Rank','Name','Location','Notes','Pizza']];const out=['Restaurants'];LISTS.forEach(([k,n],li)=>{if(li)out.push('','','',n);items(k).forEach((x,i)=>{const nm=label(x.p,k);const c=cityShown(x.p,nm);out.push(nm+(c?' ('+c+')':'')+(x.p.notes&&k==='main'?' - '+x.p.notes:''));lastCsv.push([n,i+1,nm,L(x.p),x.p.notes||'',x.p.pizza?'yes':'']);for(let j=0;j<x.g;j++)out.push('')})});return out.join('\n')}
 
+/* ---------- history ---------- */
+const LOGQ=new Map();let logOn=false;U.cView=U.cView||'todo';U.hKind=U.hKind||'all';U.hMinor=false;U.hN=80;U.hQ='';
+function ensureLog(){if(logOn||!db)return;logOn=true;db.collection('log').onSnapshot(sn=>{sn.docChanges().forEach(ch=>{if(ch.type==='removed')S.log.delete(ch.doc.id);else S.log.set(ch.doc.id,clone(ch.doc.data()))});loaded.log=!sn.metadata.fromCache||loaded.log;paint()},()=>{})}
+function posIn(id,l){const p=S.places.get(id);const r=p&&p.ranks&&p.ranks[l];if(r==null)return null;let n=1;S.places.forEach(o=>{const x=o.ranks&&o.ranks[l];if(x!=null&&x<r)n++});return n}
+function snapFor(kind,id){const src=kind==='places'?S.places:kind==='trips'?S.trips:kind==='cleanup'?S.cleanup:S.geo;const d=src.get(id);if(!d)return{doc:null,pos:{}};const pos={};if(kind==='places')LISTS.forEach(([k])=>{const n=posIn(id,k);if(n!=null)pos[k]=n});return{doc:clone(d),pos}}
+function logChange(kind,id){if(!db)return;const k=kind+'/'+id;let e=LOGQ.get(k);if(!e){e={kind,id,b:snapFor(kind,id)};LOGQ.set(k,e)}clearTimeout(e.t);e.t=setTimeout(()=>flushLog(k),1500)}
+function flushLog(k,force){const e=LOGQ.get(k);if(!e)return;if(!force&&e.kind==='places'&&typeof R!=='undefined'&&R&&R.id===e.id){clearTimeout(e.t);e.t=setTimeout(()=>flushLog(k),1500);return}clearTimeout(e.t);LOGQ.delete(k);const a=snapFor(e.kind,e.id);const r=diffFor(e.kind,e.b,a);if(!r.ch.length)return;const before=e.b.doc;const nm=(a.doc||before||{});const doc={at:new Date().toISOString(),kind:e.kind,id:e.id,name:nm.name||nm.label||nm.title||e.id,act:!before?'add':!a.doc?'delete':'edit',ch:r.ch,minor:r.minor};if(before&&(e.kind==='places'||e.kind==='trips'))doc.before=before;const lid='l'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);S.log.set(lid,doc);q('log/'+lid,()=>db.doc('log/'+lid).set(doc));paint()}
+function flushAllLogs(){[...LOGQ.keys()].forEach(k=>flushLog(k,true))}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushAllLogs()});addEventListener('pagehide',flushAllLogs);
+const ps=n=>n==null?'—':'#'+n;
+function diffFor(kind,b,a){const B=b.doc||{},A=a.doc||{},ch=[];let minor=true;const add=(l,x,y,mi)=>{if(String(x??'')===String(y??''))return;ch.push([l,x==null||x===''?'':String(x),y==null||y===''?'':String(y)]);if(!mi)minor=false};
+if(kind==='places'){if(!b.doc||!a.doc){LISTS.forEach(([k,n])=>{const v=(a.doc?a.pos:b.pos)[k];if(v!=null)add(n,a.doc?'':ps(v),a.doc?ps(v):'')});const D=a.doc||b.doc;if(L(D))add('Location',a.doc?'':L(D),a.doc?L(D):'');if(!ch.length)add('Place',a.doc?'':D.name,a.doc?D.name:'');return{ch,minor:false}}
+add('Name',B.name,A.name);add('Location',L(B),L(A));add('Notes',B.notes,A.notes);if(!!B.pizza!==!!A.pizza)add('Pizza',B.pizza?'Yes':'No',A.pizza?'Yes':'No');
+LISTS.forEach(([k,n])=>{const rb=B.ranks&&B.ranks[k],ra=A.ranks&&A.ranks[k];if(rb!==ra)add(n,rb==null?((B.pending||[]).includes(k)?'Unranked':'—'):ps(b.pos[k]),ra==null?((A.pending||[]).includes(k)?'Unranked':'—'):ps(a.pos[k]));else if(rb==null){const pb=(B.pending||[]).includes(k),pa=(A.pending||[]).includes(k);if(pb!==pa)add(n,pb?'Unranked':'—',pa?'Unranked':'—')}
+const gb=(B.gaps||{})[k]||0,ga=(A.gaps||{})[k]||0;if(gb!==ga)add('Space below ('+n.split('/')[0]+')',gb,ga,true);const lb=(B.labels||{})[k],la=(A.labels||{})[k];if(lb!==la)add('Name on '+n.split('/')[0],lb||B.name,la||A.name)});
+const vs=v=>(v||[]).map(x=>JSON.stringify([x.d||'',x.y,x.k,x.t||'',x.n||'']));const vb=vs(B.visits),va=vs(A.visits);const fmtV=s=>{const[d,y,k,t,n]=JSON.parse(s);return[d?fmtD(d):String(y),k==='new'?'new':'return',t&&S.trips.get(t)?S.trips.get(t).name:''].filter(Boolean).join(' · ')};
+va.filter(x=>!vb.includes(x)).forEach(x=>add('Visit added','',fmtV(x)));vb.filter(x=>!va.includes(x)).forEach(x=>add('Visit removed',fmtV(x),''));return{ch,minor}}
+if(kind==='trips'){if(!b.doc||!a.doc){const D=a.doc||b.doc;add('Trip',a.doc?'':D.name,a.doc?D.name:'');return{ch,minor:false}}add('Name',B.name,A.name);add('Location',L(B),L(A));add('Start',B.start,A.start);add('End',B.end,A.end);if(!!B.active!==!!A.active)add('Status',B.active?'Active':'Not active',A.active?'Active':'Not active');return{ch,minor}}
+if(kind==='cleanup'){const lab=(c)=>{if(!c||!c.done)return'Open';const a2=(c.actions||[]).find(x=>x[0]===c.choice);return a2?a2[1]:(c.choice||'').replace(/^city:/,'').split('|').filter(Boolean).join(', ')||'Answered'};if(!b.doc||!a.doc){add('Question',a.doc?'':(B.title||''),a.doc?(A.title||''):'');return{ch,minor:false}}if(!!B.done!==!!A.done||B.choice!==A.choice)add('Answer',B.done?lab(B):'',A.done?lab(A):'Reopened');return{ch,minor}}
+if(kind==='geo'){const f=g=>g?`${(+g.lat).toFixed(3)}, ${(+g.lng).toFixed(3)}`:'';add('Map pin',f(b.doc),f(a.doc),true);return{ch,minor:true}}
+return{ch,minor}}
+const KIND=[['all','All'],['places','Places'],['trips','Trips'],['cleanup','Cleanup'],['geo','Map pins']];
+const ACT={add:'added',edit:'changed',delete:'deleted'};
+function dayLabel(d){const t=new Date();const y=new Date(t);y.setDate(t.getDate()-1);const same=(a,b)=>a.toDateString()===b.toDateString();return same(d,t)?'Today':same(d,y)?'Yesterday':d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:d.getFullYear()===t.getFullYear()?undefined:'numeric'})}
+function logRow(lid,e,showName){const d=new Date(e.at);const tm=d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});const can=e.before&&(e.kind==='places'||e.kind==='trips');const live=e.kind==='places'&&S.places.has(e.id);const title=e.kind==='cleanup'?`Cleanup: ${esc(e.name)}`:e.kind==='geo'?`Map pin for ${esc(e.name)}`:e.kind==='trips'?`Trip ${esc(e.name)}`:esc(e.name);
+return`<li class="lg${e.act==='delete'?' del':''}"><span class="lt">${esc(tm)}</span><div class="lb">${showName?`<div class="lh">${live?`<button class="lk" data-hopen="${esc(e.id)}">${title}</button>`:`<b>${title}</b>`} <span class="mut">${ACT[e.act]||e.act}</span></div>`:`<div class="lh"><span class="mut">${e.act==='edit'?'Changed':e.act==='add'?'Added':'Deleted'}</span></div>`}<ul class="lc">${(e.ch||[]).map(([l,x,y])=>`<li><span class="ll">${esc(l)}</span> ${x?`<s>${esc(x)}</s>`:''}${x&&y?' <span class="ar">→</span> ':''}${y?`<b>${esc(y)}</b>`:''}</li>`).join('')}</ul>${can?`<button class="chip lr" data-hrest="${esc(lid)}">Restore this version</button>`:''}</div></li>`}
+function histList(arr,showName){let h='',day='';arr.forEach(([lid,e])=>{const dl=dayLabel(new Date(e.at));if(dl!==day){if(day)h+='</ol>';day=dl;h+=`<h4 class="lday">${esc(dl)}</h4><ol class="lgl">`}h+=logRow(lid,e,showName)});return h+(day?'</ol>':'')}
+function drawHistory(){ensureLog();const out=$('#cOut');if(!loaded.log&&!S.log.size){out.innerHTML=skel(5);return}let arr=[...S.log.entries()].sort((a,b)=>b[1].at<a[1].at?-1:1);const all=arr.length;if(U.hKind!=='all')arr=arr.filter(([,e])=>e.kind===U.hKind);if(!U.hMinor)arr=arr.filter(([,e])=>!e.minor);const qq=norm(U.hQ);if(qq)arr=arr.filter(([,e])=>norm(e.name).includes(qq)||(e.ch||[]).some(c=>norm(c.join(' ')).includes(qq)));const shown=arr.slice(0,U.hN);
+out.innerHTML=`<p class="sm mut" style="margin:0 0 12px">Every change saved from this page, newest first. Restore puts a place or trip back the way it was before that change.</p><div class="hbar"><input id="hQ" type="search" placeholder="Search history" value="${esc(U.hQ)}" aria-label="Search history"><button class="chip" id="hMin" aria-pressed="${U.hMinor}">Spacing tweaks</button></div><div class="chips" id="hKinds" role="group" aria-label="Show">${KIND.map(([k,n])=>`<button class="chip" aria-pressed="${U.hKind===k}" data-hk="${k}">${n}</button>`).join('')}</div>${shown.length?histList(shown,true):`<div class="empty"><b>${all?'Nothing matches':'No changes yet'}</b>${all?'Try another filter.':'Changes you make from now on show up here, with the time and what changed.'}</div>`}${arr.length>shown.length?`<button class="chip" id="hMore" style="margin-top:12px">Show older</button>`:''}`;
+const qi=$('#hQ');qi.oninput=()=>{U.hQ=qi.value;U.hN=80;clearTimeout(qi._t);qi._t=setTimeout(()=>{drawHistory();const n=$('#hQ');n.focus();n.setSelectionRange(n.value.length,n.value.length)},200)};
+$('#hMin').onclick=()=>{U.hMinor=!U.hMinor;drawHistory()};$('#hKinds').onclick=e=>{const b=e.target.closest('[data-hk]');if(b){U.hKind=b.dataset.hk;U.hN=80;drawHistory()}};if($('#hMore'))$('#hMore').onclick=()=>{U.hN+=120;drawHistory()};wireHist(out)}
+function wireHist(root){root.querySelectorAll('[data-hopen]').forEach(b=>b.onclick=()=>openSheet(b.dataset.hopen));root.querySelectorAll('[data-hrest]').forEach(b=>b.onclick=()=>restoreLog(b.dataset.hrest))}
+function restoreLog(lid){if(!guard())return;const e=S.log.get(lid);if(!e||!e.before)return;if(e.kind==='places'){const und=snap([e.id]);putPlace(e.id,e.before);toast(`Restored ${e.before.name}`,und)}else if(e.kind==='trips'){const prev=S.trips.get(e.id);putTrip(e.id,e.before);toast(`Restored ${e.before.name}`,()=>{if(prev)putTrip(e.id,prev);else delTrip(e.id)})}}
+function placeHistory(id){ensureLog();const arr=[...S.log.entries()].filter(([,e])=>e.kind==='places'&&e.id===id).sort((a,b)=>b[1].at<a[1].at?-1:1);return arr.length?`<details class="ed"><summary>History <span class="mut" style="font-weight:400">· ${plural(arr.length,'change')}</span></summary>${histList(arr.slice(0,30),false)}</details>`:''}
+/* ---------- end history ---------- */
 const GEO_RAW={"Chicago|IL":[41.8818,-87.6278],"Chicago (O'Hare)|IL":[41.9742,-87.9073],"Evanston|IL":[42.0451,-87.6877],"Palatine|IL":[42.1103,-88.0342],"Barrington|IL":[42.1539,-88.1362],"South Barrington|IL":[42.0897,-88.1576],"Inverness|IL":[42.1181,-88.0962],"Winnetka|IL":[42.1081,-87.7359],"Kenilworth|IL":[42.0859,-87.7176],"Wilmette|IL":[42.0723,-87.7228],"Algonquin|IL":[42.1656,-88.2943],"Mount Prospect|IL":[42.0664,-87.9373],"Buffalo Grove|IL":[42.1663,-87.9631],"Des Plaines|IL":[42.0334,-87.8834],"Morton Grove|IL":[42.0406,-87.7826],"Hinsdale|IL":[41.8009,-87.937],"Lake Zurich|IL":[42.197,-88.0934],"River Grove|IL":[41.9259,-87.8356],"Arlington Heights|IL":[42.0884,-87.9806],"Park Ridge|IL":[42.0111,-87.8406],"Elmhurst|IL":[41.8995,-87.9403],"Hoffman Estates|IL":[42.063,-88.1227],"Antioch|IL":[42.4772,-88.0957],"Skokie|IL":[42.0324,-87.7416],"Elk Grove Village|IL":[42.0039,-87.9703],"Crystal Lake|IL":[42.2411,-88.3162],"Schaumburg|IL":[42.0334,-88.0834],"Rolling Meadows|IL":[42.0842,-88.0131],"Oakbrook Terrace|IL":[41.85,-87.9645],"Rosemont|IL":[41.9953,-87.8845],"Oak Brook|IL":[41.8328,-87.929],"Glenview|IL":[42.0698,-87.7878],"Northbrook|IL":[42.1275,-87.829],"Highland Park|IL":[42.1817,-87.8003],"Wheeling|IL":[42.1392,-87.929],"Deer Park|IL":[42.1611,-88.0812],"Danville|IL":[40.1245,-87.63],"Oak Park|IL":[41.885,-87.7845],"Naperville|IL":[41.7508,-88.1535],"Lake Forest|IL":[42.2586,-87.8407],"Wheaton|IL":[41.8661,-88.107],"Libertyville|IL":[42.2831,-87.9531],"Glencoe|IL":[42.135,-87.7581],"Lake Bluff|IL":[42.2789,-87.8342],"Arlington Heights|IL ":[42.0884,-87.9806],
 "Seattle|WA":[47.6062,-122.3321],"Seattle (Fremont)|WA":[47.651,-122.35],"Seattle (Capitol Hill)|WA":[47.6253,-122.3222],"Seattle (Ballard)|WA":[47.6687,-122.3847],"Seattle (Pike Place)|WA":[47.6097,-122.3422],"Kirkland|WA":[47.6769,-122.206],"Bellevue|WA":[47.6101,-122.2015],"Redmond|WA":[47.674,-122.1215],"Sammamish|WA":[47.6163,-122.0356],"Mercer Island|WA":[47.5707,-122.2221],"SeaTac|WA":[47.4436,-122.3016],"Tacoma|WA":[47.2529,-122.4443],"Woodinville|WA":[47.7543,-122.1635],"Lake Forest Park|WA":[47.7568,-122.2804],"Bothell|WA":[47.7601,-122.2054],"Mountlake Terrace|WA":[47.7881,-122.3087],"Everett|WA":[47.979,-122.2021],"Snoqualmie|WA":[47.5287,-121.8254],"North Bend|WA":[47.4957,-121.7868],"Kingston|WA":[47.7987,-122.4982],"Port Gamble|WA":[47.8545,-122.5838],"Port Angeles|WA":[48.1181,-123.4307],"San Juan Island|WA":[48.5343,-123.0171],"Auburn|WA":[47.3073,-122.2285],"Cle Elum|WA":[47.1954,-120.9393],"Roslyn|WA":[47.2235,-120.9929],"Leavenworth|WA":[47.5962,-120.6615],"Brewster|WA":[48.096,-119.7806],"Spokane|WA":[47.6588,-117.426],"Vancouver|WA":[45.6387,-122.6615],
 "Portland|OR":[45.5152,-122.6784],"Coeur d'Alene|ID":[47.6777,-116.7805],"San Francisco|CA":[37.7749,-122.4194],"San Francisco (SFO)|CA":[37.6213,-122.379],"Palo Alto|CA":[37.4419,-122.143],"Cupertino|CA":[37.323,-122.0322],"Danville|CA":[37.8216,-121.9999],"Napa|CA":[38.2975,-122.2869],"Los Angeles|CA":[34.0522,-118.2437],"Beverly Hills|CA":[34.0736,-118.4004],"Santa Monica|CA":[34.0195,-118.4912],"Malibu|CA":[34.0259,-118.7798],"Simi Valley|CA":[34.2694,-118.7815],"Pomona|CA":[34.0551,-117.75],"Anaheim|CA":[33.8366,-117.9143],"Orange County|CA":[33.7175,-117.8311],"San Diego|CA":[32.7157,-117.1611],"La Jolla|CA":[32.8328,-117.2713],"Coronado|CA":[32.6859,-117.1831],"La Quinta|CA":[33.6634,-116.31],"Indio|CA":[33.7206,-116.2156],"Palm Springs|CA":[33.8303,-116.5453],"Las Vegas|NV":[36.1699,-115.1398],"Scottsdale|AZ":[33.4942,-111.9261],"Phoenix|AZ":[33.4484,-112.074],"Maui|HI":[20.7984,-156.3319],"Honolulu|HI":[21.3069,-157.8583],"Denver|CO":[39.7392,-104.9903],"Salt Lake City|UT":[40.7608,-111.891],
@@ -661,7 +711,7 @@ function selectCities(keys,fly){M.sel=keys;M.selName=null;M.lastReg=null;$('#map
 function hideTip(){const t=$('#mapTip');if(t)t.hidden=true}
 function showTip(i,ev){const q=M.cl[i],t=$('#mapTip');if(!q||!t)return;const c0=q.cs[0];const best=q.cs.reduce((a,c)=>c.best<a.best?c:a,q.cs[0]);t.innerHTML=`<b>${esc(q.cs.length===1?c0.label:c0.city+' area')}</b> · ${plural(q.n,'place')}${best.bestId?`<br><span style="opacity:.75">Best:</span> #${best.best} ${esc(P(best.bestId).name)}`:''}${q.cs.length>1?'<br><span style="opacity:.75">Tap to zoom in</span>':''}`;t.style.left=q.sx+'px';t.style.top=(q.sy-rad(q.n))+'px';t.hidden=false}
 function tintMap(){const want=new Set();M.sts.forEach(s=>want.add('s:'+s));M.cts.forEach(c=>{if(c!=='United States of America')want.add('c:'+c)});M.tint.forEach(k=>{if(!want.has(k)){const e=k[0]==='s'?M.sEl.get(k.slice(2)):M.cEl.get(k.slice(2));if(e)e.classList.remove('v')}});want.forEach(k=>{const e=k[0]==='s'?M.sEl.get(k.slice(2)):M.cEl.get(k.slice(2));if(e)e.classList.add('v')});M.tint=want}
-function placeAt(lat,lng){const u=M.placing;if(!u||!guard())return;const id=geoIdOf(u.key);const prev=S.geo.get(id);const g={key:u.key,label:u.label,lat:+lat.toFixed(5),lng:+lng.toFixed(5)};S.geo.set(id,g);paint();q('geo/'+id,()=>db.doc('geo/'+id).set(g));M.placing=null;M.sel=[u.key];toast(`Pinned ${u.label}`,()=>{if(prev){S.geo.set(id,prev);q('geo/'+id,()=>db.doc('geo/'+id).set(prev))}else{S.geo.delete(id);q('geo/'+id,()=>db.doc('geo/'+id).delete())}paint()})}
+function placeAt(lat,lng){const u=M.placing;if(!u||!guard())return;const id=geoIdOf(u.key);const prev=S.geo.get(id);logChange('geo',id);const g={key:u.key,label:u.label,lat:+lat.toFixed(5),lng:+lng.toFixed(5)};S.geo.set(id,g);paint();q('geo/'+id,()=>db.doc('geo/'+id).set(g));M.placing=null;M.sel=[u.key];toast(`Pinned ${u.label}`,()=>{logChange('geo',id);if(prev){S.geo.set(id,prev);q('geo/'+id,()=>db.doc('geo/'+id).set(prev))}else{S.geo.delete(id);q('geo/'+id,()=>db.doc('geo/'+id).delete())}paint()})}
 function drawMap(){if(!ready()){$('#mapPanel').innerHTML='<div class="skel"></div><div class="skel"></div>';return}
 buildNodes();
 const yrs=[...new Set([THIS,...[...S.places.values()].flatMap(p=>(p.visits||[]).map(v=>v.y)).filter(Boolean)])].sort((a,b)=>b-a);
@@ -712,7 +762,7 @@ const timer=setTimeout(()=>{if(!loaded.places)note("Can't reach your saved list 
 (async()=>{try{dl=await claude.use('downloads')}catch(e){dl=null}})();
 (async()=>{try{db=await claude.use('db')}catch(e){db=null}if(!db){clearTimeout(timer);note('Your saved list is unavailable here. Open this page signed in to claude.ai.');$('#stats').textContent='Not connected';return}
 const sub=(col,map,key)=>db.collection(col).onSnapshot(sn=>{sn.docChanges().forEach(ch=>{if(ch.type==='removed')map.delete(ch.doc.id);else map.set(ch.doc.id,clone(ch.doc.data()))});if(!sn.metadata.fromCache){loaded[key]=true;if(key==='places'){clearTimeout(timer);note('')}}paint()},err=>{clearTimeout(timer);note(err&&err.code==='revoked'?'Your list is no longer available here.':"Couldn't load your list. Reopen the page to try again.")});
-sub('places',S.places,'places');sub('trips',S.trips,'trips');sub('cleanup',S.cleanup,'cleanup');sub('geo',S.geo,'geo')})();
+sub('places',S.places,'places');sub('trips',S.trips,'trips');sub('cleanup',S.cleanup,'cleanup');sub('geo',S.geo,'geo');setTimeout(ensureLog,2500)})();
 }
 </script>
 </body>

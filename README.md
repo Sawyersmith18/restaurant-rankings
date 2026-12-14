@@ -11,6 +11,7 @@ A phone-first portal for logging every restaurant I try, ranking it against my m
 - **Trips**: create a trip and tag visits to it while it's active.
 - **Recap**: year-end stats, best new spots, places visited most, and a breakdown by city and month.
 - **Cleanup**: questions for anything that needs a decision, such as duplicates or unclear locations.
+- **History**: a timeline of every change saved from the page, with what changed (for example `Main #15 → #12`). You can search it, filter by type and restore any earlier version. Each place also shows its own history.
 - **Export**: copy the lists or download them as .txt or .csv in the original master-list format.
 
 ## Files
@@ -23,7 +24,7 @@ A phone-first portal for logging every restaurant I try, ranking it against my m
 
 ## Where the data lives
 
-The app runs as a Claude artifact. It saves to the artifact's built-in database through `claude.use('db')` (collections: `places`, `trips`, `cleanup`, `geo`). **The restaurant data is not in this repo.**
+The app runs as a Claude artifact. It saves to the artifact's built-in database through `claude.use('db')` (collections: `places`, `trips`, `cleanup`, `geo` for map pins you place yourself, and `log` for the change history). **The restaurant data is not in this repo.**
 
 If you open `index.html` somewhere else, such as GitHub Pages, the page loads but shows "Your saved list is unavailable here". To run it on its own, replace the small storage layer near the bottom of the script (`claude.use('db')`, `db.collection(...).onSnapshot`, `db.doc(...).set/delete`) with another backend, such as Firebase/Firestore (very similar API), Supabase or localStorage.
 
@@ -33,6 +34,11 @@ Opening the file straight from disk (`file://`) blocks loading `map.json`. Serve
 python3 -m http.server 8000
 # then open http://localhost:8000
 ```
+
+## Two kinds of history
+
+- **Code changes** are tracked here in Git. Each update to the portal is a commit.
+- **Data changes** (adding, ranking, moving, editing or deleting places, trips, Cleanup answers and map pins) are recorded in the app's `log` collection and shown in Cleanup → History. Changes made in a short burst, like one re-rank, are grouped into one entry.
 
 ## Rebuilding the map data
 
