@@ -35,6 +35,13 @@ python3 -m http.server 8000
 # then open http://localhost:8000
 ```
 
+## Who can do what
+
+The page reads each person's role from the portal's sharing settings on claude.ai:
+
+- **Editors** (the owner and anyone invited as an Editor) get the full portal: Log, editing, drag reordering, Trips, Cleanup and History.
+- **Everyone else** gets a read-only view (Years, Master, Map, Trips, Recap) with editing controls hidden. The database rules enforce this as well.
+
 ## Two kinds of history
 
 - **Code changes** are tracked here in Git. Each update to the portal is a commit.

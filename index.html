@@ -27,6 +27,8 @@ input,select,textarea{font-size:16px;border:1px solid var(--line);border-radius:
 .ti{width:1em;height:1em;font-size:20px;vertical-align:-3px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* viewer (read-only) mode */
+.ro .own,.ro #shBody [data-nu],.ro #shBody [data-nd],.ro #shBody .acts,.ro #shBody .step,.ro #shBody [data-dv],.ro #shBody [data-rk],.ro #shBody details.ed,.ro #yEdit,.ro #mEdit,.ro #tripNew,.ro [data-ta],.ro [data-td],.ro .mun,.ro [data-pl],.ro #yHint,.ro #mHint{display:none!important}
 /* map */
 .mload[hidden],.mplace[hidden],.mtip[hidden],.mcard[hidden],.mleg[hidden]{display:none}
 #v-map .top{flex-wrap:wrap}
@@ -398,6 +400,9 @@ function activeTrip(){let t=null;S.trips.forEach((x,id)=>{if(x.active)t={id,...x
 function cities(){const m=new Map();S.places.forEach(p=>{if(p.city)m.set(p.city,(m.get(p.city)||0)+1)});return[...m.entries()].sort((a,b)=>b[1]-a[1]).map(x=>x[0])}
 const ready=()=>loaded.places||S.places.size>0;
 const CK='rr-cache-v1';
+let OWN=(()=>{try{const r=localStorage.getItem('rr-role');if(r)return r==='owner';return !!localStorage.getItem(CK)}catch(e){return false}})();
+document.documentElement.classList.toggle('ro',!OWN);
+function setRole(own){own=!!own;const ch=own!==OWN;OWN=own;canWrite=own;document.documentElement.classList.toggle('ro',!own);try{localStorage.setItem('rr-role',own?'owner':'viewer')}catch(e){}if(own)startOwner();if(ch)route()}
 function saveCache(){clearTimeout(saveCache.t);saveCache.t=setTimeout(()=>{if(!loaded.places)return;try{localStorage.setItem(CK,JSON.stringify({v:1,at:Date.now(),places:[...S.places],trips:[...S.trips],cleanup:[...S.cleanup],geo:[...S.geo]}))}catch(e){}},1200)}
 function loadCache(){try{const c=JSON.parse(localStorage.getItem(CK)||'null');if(!c||c.v!==1)return false;['places','trips','cleanup','geo'].forEach(k=>(c[k]||[]).forEach(([id,d])=>S[k].set(id,d)));return true}catch(e){return false}}
 const skel=n=>Array.from({length:n},(_,i)=>`<div class="skel" style="width:${60+((i*37)%35)}%"></div>`).join('');
@@ -423,8 +428,8 @@ function nudge(id,l,d){const it=items(l);const i=it.findIndex(x=>x.id===id);cons
 
 /* nav */
 const TABS=[['log','Log','ti-circle-plus'],['years','Years','ti-calendar'],['master','Master','ti-list-numbers'],['map','Map','ti-map-2'],['trips','Trips','ti-plane'],['recap','Recap','ti-chart-bar'],['cleanup','Cleanup','ti-checklist']];
-function tabs(){const cl=[...S.cleanup.values()].filter(c=>!c.done).length;const html=TABS.map(([k,n,ic])=>`<a href="#${k}" ${k===U.tab?'aria-current="page"':''}><svg class="ti" aria-hidden="true"><use href="#${ic}"/></svg><span>${n}</span>${k==='cleanup'&&cl?`<span class="badge" aria-label="${cl} to answer">${cl}</span>`:''}</a>`).join('');if($('#tabs').innerHTML!==html)$('#tabs').innerHTML=html}
-function route(){const h=(location.hash||'#log').slice(1);let tab=h;const m=/^y(\d{4})$/.exec(h);if(m){tab='years';U.year=+m[1]}if(h==='pizza'){tab='master';U.mList='pizza'}if(!TABS.some(t=>t[0]===tab))tab='log';if(tab!==U.tab)window.scrollTo(0,0);U.tab=tab;document.querySelectorAll('main>section').forEach(s=>s.hidden=true);$('#v-'+tab).hidden=false;paint()}
+function tabs(){const cl=[...S.cleanup.values()].filter(c=>!c.done).length;const html=TABS.filter(([k])=>OWN||(k!=='log'&&k!=='cleanup')).map(([k,n,ic])=>`<a href="#${k}" ${k===U.tab?'aria-current="page"':''}><svg class="ti" aria-hidden="true"><use href="#${ic}"/></svg><span>${n}</span>${k==='cleanup'&&cl?`<span class="badge" aria-label="${cl} to answer">${cl}</span>`:''}</a>`).join('');if($('#tabs').innerHTML!==html)$('#tabs').innerHTML=html}
+function route(){const h=(location.hash||'#log').slice(1);let tab=h;const m=/^y(\d{4})$/.exec(h);if(m){tab='years';U.year=+m[1]}if(h==='pizza'){tab='master';U.mList='pizza'}if(!TABS.some(t=>t[0]===tab))tab=OWN?'log':'master';if(!OWN&&(tab==='log'||tab==='cleanup'))tab='master';if(tab!==U.tab)window.scrollTo(0,0);U.tab=tab;document.querySelectorAll('main>section').forEach(s=>s.hidden=true);$('#v-'+tab).hidden=false;paint()}
 window.addEventListener('hashchange',route);
 let raf=0;function paint(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;draw()})}
 function draw(){tabs();stats();if(D&&(U.tab==='master'||U.tab==='years'))return;({log:drawLog,years:drawYears,master:drawMaster,trips:drawTrips,map:drawMap,recap:drawRecap,cleanup:drawCleanup})[U.tab]()}
@@ -497,12 +502,12 @@ ${p.notes?`<p style="margin:8px 0 0;font-size:15px">“${esc(p.notes)}”</p>`:'
 <h3 class="h3" style="margin-top:18px">Rankings</h3>
 ${inL.map(([k,n])=>{const it=items(k);const i=it.findIndex(x=>x.id===id);const g=(p.gaps&&p.gaps[k])||0;return`<div class="rc"><div class="row" style="justify-content:space-between"><div><span class="big2">#${i+1}</span> <span class="sm mut">of ${it.length} · ${esc(n)}</span></div><div class="row" style="gap:6px"><button data-nu="${k}" aria-label="Move up one" ${i===0?'disabled':''}>↑</button><button data-nd="${k}" aria-label="Move down one" ${i===it.length-1?'disabled':''}>↓</button></div></div>
 <div class="acts"><button data-rr="${k}"><svg class="ti" aria-hidden="true"><use href="#ti-arrows-sort"/></svg> Re-rank</button><span class="row" style="gap:6px"><label class="xs mut" for="mv_${k}">Move to #</label><input id="mv_${k}" type="number" inputmode="numeric" min="1" max="${it.length}" style="width:84px;min-height:40px" value="${i+1}"><button data-mv="${k}">Go</button></span></div>
-<div class="row" style="justify-content:space-between;margin-top:10px"><span class="xs mut">White space below</span><span class="step"><button data-gap="${k}" data-d="-1" aria-label="Less space below" ${g?'':'disabled'}>−</button><b style="min-width:1.5em;text-align:center">${g}</b><button data-gap="${k}" data-d="1" aria-label="More space below">+</button></span></div></div>`}).join('')||'<p class="sm mut">Not ranked on any list yet.</p>'}
+<div class="row own" style="justify-content:space-between;margin-top:10px"><span class="xs mut">White space below</span><span class="step"><button data-gap="${k}" data-d="-1" aria-label="Less space below" ${g?'':'disabled'}>−</button><b style="min-width:1.5em;text-align:center">${g}</b><button data-gap="${k}" data-d="1" aria-label="More space below">+</button></span></div></div>`}).join('')||'<p class="sm mut">Not ranked on any list yet.</p>'}
 ${(p.pending||[]).map(k=>`<div class="rc row" style="justify-content:space-between"><span>Not ranked yet on ${esc(LN[k])}</span><button class="ink" data-rk="${k}">Rank</button></div>`).join('')}
-${notL.length?`<div class="xs mut" style="margin-top:12px">Also rank it on</div><div class="acts" style="margin-top:6px">${notL.map(([k,n])=>`<button data-add="${k}">+ ${esc(n)}</button>`).join('')}</div>`:''}
+${notL.length?`<div class="xs mut own" style="margin-top:12px">Also rank it on</div><div class="acts" style="margin-top:6px">${notL.map(([k,n])=>`<button data-add="${k}">+ ${esc(n)}</button>`).join('')}</div>`:''}
 <h3 class="h3">Visits</h3>
 <div>${vs.map(({v,i})=>`<div class="vis"><span>${v.d?esc(fmtD(v.d)):esc(v.y)} · ${v.k==='new'?'New':'Return'}${v.t&&S.trips.get(v.t)?' · '+esc(S.trips.get(v.t).name):''}${v.n?`<br><span class="xs mut">${esc(v.n)}</span>`:''}</span><button class="ghost" data-dv="${i}" aria-label="Delete this visit"><svg class="ti" aria-hidden="true"><use href="#ti-trash"/></svg></button></div>`).join('')||'<p class="sm mut">No visits logged.</p>'}</div>
-<div class="row" style="margin-top:8px;flex-wrap:nowrap"><input id="sVd" type="date" value="${today()}" aria-label="Visit date" style="flex:1"><button id="sVa"><svg class="ti" aria-hidden="true"><use href="#ti-plus"/></svg> Add visit</button></div>
+<div class="row own" style="margin-top:8px;flex-wrap:nowrap"><input id="sVd" type="date" value="${today()}" aria-label="Visit date" style="flex:1"><button id="sVa"><svg class="ti" aria-hidden="true"><use href="#ti-plus"/></svg> Add visit</button></div>
 <details class="ed"><summary>Edit Details</summary>
 <div class="two"><div><label class="lbl" for="sName">Name</label><input id="sName" value="${esc(p.name)}"></div></div>${locFields('s',p)}
 <label class="lbl" for="sNotes">Notes</label><textarea id="sNotes" rows="2">${esc(p.notes||'')}</textarea>
@@ -761,13 +766,16 @@ $('#mapCard').addEventListener('wheel',e=>e.stopPropagation(),{passive:true});$(
 
 wireMap();
 /* ---------- boot ---------- */
-loadCache();route();
+let ownerOn=false,dbRes;const dbP=new Promise(r=>dbRes=r);function dbReady(){dbRes()}
+function startOwner(){if(ownerOn)return;ownerOn=true;dbP.then(()=>{if(!db)return;window.__sub('cleanup',S.cleanup,'cleanup');setTimeout(ensureLog,2500)})}
+(async()=>{let u=null;try{u=await claude.use('user')}catch(e){}if(u){let own=false;try{own=!!(await u.isOwner())||!!(u.canEdit&&await u.canEdit())}catch(e){own=true}setRole(own);return}await dbP;if(!db)return;try{await db.collection('cleanup').limit(1).get();setRole(true)}catch(e){const m=String((e&&(e.code||e.message))||'').toLowerCase();setRole(!/permission|denied|forbidden|not.?allowed|unauthori/.test(m))}})();
+loadCache();if(OWN)startOwner();route();
 const net=$('#net');function note(m){net.textContent=m;net.style.display=m?'block':'none'}
 const timer=setTimeout(()=>{if(!loaded.places)note("Can't reach your saved list yet. It may be loading slowly, or you may be offline.")},10000);
 (async()=>{try{dl=await claude.use('downloads')}catch(e){dl=null}})();
-(async()=>{try{db=await claude.use('db')}catch(e){db=null}if(!db){clearTimeout(timer);note('Your saved list is unavailable here. Open this page signed in to claude.ai.');$('#stats').textContent='Not connected';return}
-const seen={};const sub=(col,map,key)=>db.collection(col).onSnapshot(sn=>{const fst=!seen[key];if(fst){seen[key]=1;map.clear()}sn.docChanges().forEach(ch=>{if(ch.type==='removed')map.delete(ch.doc.id);else map.set(ch.doc.id,clone(ch.doc.data()))});if(fst)PL.forEach(e=>{if(e.col===col){if(e.doc)map.set(e.id,clone(e.doc));else map.delete(e.id)}});if(!sn.metadata.fromCache){loaded[key]=true;if(key==='places'){clearTimeout(timer);note('');liveRes()}}if(loaded.places)saveCache();paint()},err=>{clearTimeout(timer);note(err&&err.code==='revoked'?'Your list is no longer available here.':"Couldn't load your list. Reopen the page to try again.")});
-sub('places',S.places,'places');sub('trips',S.trips,'trips');sub('cleanup',S.cleanup,'cleanup');sub('geo',S.geo,'geo');setTimeout(ensureLog,2500)})();
+(async()=>{try{db=await claude.use('db')}catch(e){db=null}if(!db){clearTimeout(timer);note('Sign in to claude.ai to see these rankings.');$('#stats').textContent='Not connected';return}
+const seen={};window.__sub=(c,m,k)=>sub(c,m,k);const sub=(col,map,key)=>db.collection(col).onSnapshot(sn=>{const fst=!seen[key];if(fst){seen[key]=1;map.clear()}sn.docChanges().forEach(ch=>{if(ch.type==='removed')map.delete(ch.doc.id);else map.set(ch.doc.id,clone(ch.doc.data()))});if(fst)PL.forEach(e=>{if(e.col===col){if(e.doc)map.set(e.id,clone(e.doc));else map.delete(e.id)}});if(!sn.metadata.fromCache){loaded[key]=true;if(key==='places'){clearTimeout(timer);note('');liveRes()}}if(loaded.places)saveCache();paint()},err=>{if(key!=='places')return;clearTimeout(timer);note(err&&err.code==='revoked'?'Your list is no longer available here.':"Couldn't load your list. Reopen the page to try again.")});
+sub('places',S.places,'places');sub('trips',S.trips,'trips');sub('geo',S.geo,'geo');dbReady();})();
 }
 </script>
 </body>
