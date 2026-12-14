@@ -1,0 +1,14 @@
+{
+  "name": "restaurant-rankings-map-data",
+  "private": true,
+  "type": "module",
+  "description": "Builds map.json (projected world countries + US states) for the Map tab.",
+  "scripts": { "build": "node gen.mjs 0.05 0.0003 2 && cp map.json ../../map.json" },
+  "dependencies": {
+    "d3-geo": "^3.1.0",
+    "topojson-client": "^3.1.0",
+    "topojson-simplify": "^3.0.3",
+    "us-atlas": "^3.0.1",
+    "world-atlas": "^2.0.2"
+  }
+}
