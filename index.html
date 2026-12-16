@@ -222,7 +222,7 @@ body.dragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
   <div id="tripBanner" class="banner"></div>
   <h2 id="h-log" class="sr">Log a meal</h2>
   <label for="q" class="lbl" style="margin-top:0;font-size:15px;color:var(--ink);font-weight:600">Where Did You Eat?</label>
-  <div class="qw"><svg class="ti" aria-hidden="true"><use href="#ti-search"/></svg><input id="q" class="hero" autocomplete="off" placeholder="Restaurant name" aria-describedby="qhint" aria-controls="sugg"></div>
+  <div class="qw"><svg class="ti" aria-hidden="true"><use href="#ti-search"/></svg><input id="q" class="hero" autocomplete="off" autocapitalize="words" placeholder="Restaurant name" aria-describedby="qhint" aria-controls="sugg"></div>
   <div id="qhint" class="xs mut" style="margin-top:6px">Pick a place you've been to log a return, or add a new one.</div>
   <div id="sugg" aria-live="polite"></div>
   <form id="form" class="card" hidden></form>
@@ -466,7 +466,7 @@ function wireDate(){$('#fDq').onclick=e=>{const b=e.target.closest('[data-d]');i
 function syncDq(){document.querySelectorAll('#fDq [data-d]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.d===$('#fDate').value)))}
 function openForm(kind,id){const t=activeTrip();U.form={kind,id};U.ack=false;U.lists=['main'];U.pizza=false;const f=$('#form');const p=id?P(id):null;const name=kind==='new'?$('#q').value.trim():p.name;const city=kind==='new'?(t&&t.city)||ls.get('lastCity',''):p.city;const st=kind==='new'?(t&&t.city?(t.state||''):ls.get('lastState','')):p.state;const co=kind==='new'?(t&&t.city?normCountry(t.country):ls.get('lastCountry','')):normCountry(p.country);f.hidden=false;
 f.innerHTML=`<div class="ph"><div><div class="xs mut">${kind==='new'?'New Place':'Return Visit'}</div>${kind==='new'?'':`<h3 style="font-size:22px;margin-top:2px">${esc(name)}</h3>${p.city?`<div class="sm mut">${esc(L(p))}</div>`:''}`}</div><button type="button" class="x" id="fx" aria-label="Cancel"><span aria-hidden="true">×</span></button></div>
-${kind==='new'?`<label class="lbl" for="fName">Name</label><input id="fName" value="${esc(name)}" required autocomplete="off">`:''}
+${kind==='new'?`<label class="lbl" for="fName">Name</label><input id="fName" value="${esc(name)}" required autocomplete="off" autocapitalize="words">`:''}
 ${dateField()}
 <div class="two"><div><label class="lbl" for="fTrip">Trip</label><select id="fTrip">${tripOpts(t?t.id:'')}</select></div></div>${kind==='new'?locFields('f',{city,state:st,country:co,countryDefault:'USA'}):''}
 ${kind==='new'?`<span class="lbl">Rank It On</span><div class="tg" id="fLists">${LISTS.map(([k,n])=>`<button type="button" data-l="${k}" aria-pressed="${k==='main'}">${esc(n)}</button>`).join('')}<button type="button" id="fPizza" aria-pressed="false"><svg class="ti" aria-hidden="true"><use href="#ti-pizza"/></svg> Pizza place</button></div>
@@ -517,7 +517,7 @@ ${notL.length?`<div class="xs mut own" style="margin-top:12px">Also rank it on</
 <div>${vs.map(({v,i})=>`<div class="vis"><span>${v.d?esc(fmtD(v.d)):esc(v.y)} · ${v.k==='new'?'New':'Return'}${v.t&&S.trips.get(v.t)?' · '+esc(S.trips.get(v.t).name):''}${v.n?`<br><span class="xs mut">${esc(v.n)}</span>`:''}</span><button class="ghost" data-dv="${i}" aria-label="Delete this visit"><svg class="ti" aria-hidden="true"><use href="#ti-trash"/></svg></button></div>`).join('')||'<p class="sm mut">No visits logged.</p>'}</div>
 <div class="row own" style="margin-top:8px;flex-wrap:nowrap"><input id="sVd" type="date" value="${today()}" aria-label="Visit date" style="flex:1"><button id="sVa"><svg class="ti" aria-hidden="true"><use href="#ti-plus"/></svg> Add visit</button></div>
 <details class="ed"><summary>Edit Details</summary>
-<div class="two"><div><label class="lbl" for="sName">Name</label><input id="sName" value="${esc(p.name)}"></div></div>${locFields('s',p)}
+<div class="two"><div><label class="lbl" for="sName">Name</label><input id="sName" value="${esc(p.name)}" autocapitalize="words"></div></div>${locFields('s',p)}
 <label class="lbl" for="sNotes">Notes</label><textarea id="sNotes" rows="2">${esc(p.notes||'')}</textarea>
 <div class="tg" style="margin-top:10px"><button type="button" id="sPizza" aria-pressed="${!!p.pizza}"><svg class="ti" aria-hidden="true"><use href="#ti-pizza"/></svg> Pizza place</button></div>
 <div class="row" style="margin-top:12px"><button class="pri" id="sSave">Save changes</button></div>
