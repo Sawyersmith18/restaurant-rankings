@@ -1,0 +1,17 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Replace with the Google account(s) allowed to edit. Must match FB_OWNERS in firebase-config.js.
+    function isOwner() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in ['YOUR_EMAIL@gmail.com'];
+    }
+    // Rankings, trips and map pins: anyone with the link can read; only the owner can change them.
+    match /places/{id} { allow read: if true; allow write: if isOwner(); }
+    match /trips/{id}  { allow read: if true; allow write: if isOwner(); }
+    match /geo/{id}    { allow read: if true; allow write: if isOwner(); }
+    // Everything else (Cleanup questions, change history): owner only.
+    match /{col}/{id}  { allow read, write: if isOwner(); }
+  }
+}

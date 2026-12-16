@@ -24,16 +24,23 @@ A phone-first portal for logging every restaurant I try, ranking it against my m
 
 ## Where the data lives
 
-The app runs as a Claude artifact. It saves to the artifact's built-in database through `claude.use('db')` (collections: `places`, `trips`, `cleanup`, `geo` for map pins you place yourself, and `log` for the change history). **The restaurant data is not in this repo.**
+The same `index.html` runs in two places:
 
-If you open `index.html` somewhere else, such as GitHub Pages, the page loads but shows "Your saved list is unavailable here". To run it on its own, replace the small storage layer near the bottom of the script (`claude.use('db')`, `db.collection(...).onSnapshot`, `db.doc(...).set/delete`) with another backend, such as Firebase/Firestore (very similar API), Supabase or localStorage.
+- **On claude.ai (artifact):** it uses the artifact's built-in database through `claude.use('db')`.
+- **On GitHub Pages:** `firebase.js` connects the page to Firebase (Firestore plus Google sign-in) and gives it the same `claude.use(...)` interface, so the app code doesn't change. Anyone with the link can browse; only the Google accounts listed in `firebase-config.js` and `firestore.rules` can edit.
 
-Opening the file straight from disk (`file://`) blocks loading `map.json`. Serve the folder instead:
+The restaurant data is not stored in this repo. To move it, use **Cleanup → Backup**: download a backup on one copy, then restore it on the other.
 
-```sh
-python3 -m http.server 8000
-# then open http://localhost:8000
-```
+### Setting up the GitHub Pages copy
+
+1. Create a Firebase project, then turn on **Firestore** (production mode) and **Authentication → Google**.
+2. In Authentication → Settings → Authorized domains, add `<your-username>.github.io`.
+3. Paste `firestore.rules` into Firestore → Rules, with your email filled in, and publish.
+4. Put your web app config and email into `firebase-config.js`.
+5. In the GitHub repo, open Settings → Pages and deploy from the `main` branch, root folder.
+6. Open the site, sign in, then go to Cleanup → Backup and restore your backup file.
+
+To test locally, serve the folder (`python3 -m http.server`) and open `http://localhost:8000/?fb=1`.
 
 ## Who can do what
 
