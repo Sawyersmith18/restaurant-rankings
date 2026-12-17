@@ -5,7 +5,7 @@ service cloud.firestore {
     function isOwner() {
       return request.auth != null
         && request.auth.token.email_verified == true
-        && request.auth.token.email.lower() in ['YOUR_EMAIL@gmail.com'];
+        && request.auth.token.email.lower() in ['sawyeresmith18@gmail.com'];
     }
     // Rankings, trips and map pins: anyone with the link can read; only the owner can change them.
     match /places/{id} { allow read: if true; allow write: if isOwner(); }
